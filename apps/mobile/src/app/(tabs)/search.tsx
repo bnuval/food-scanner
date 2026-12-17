@@ -129,7 +129,7 @@ export default function SearchScreen() {
         />
         <View style={[styles.wrap, { gap: spacing.sm }]}>
           <View style={[styles.trendingLabel, { gap: spacing.xs }]}>
-            <Icon name="trendingUp" size={18} color="onSurfaceVariant" />
+            <Icon name="search" size={18} color="onSurfaceVariant" />
             <AppText variant="labelLarge" color="onSurfaceVariant">
               {t.trending}
             </AppText>
@@ -222,7 +222,7 @@ export default function SearchScreen() {
                 icon="shield"
                 trailing={
                   <CountPill
-                    label={products.length === 1 ? t.vettedCountOne : fmt(t.vettedCount, { n: products.length })}
+                    label={products.length === 1 ? t.suggestionCountOne : fmt(t.suggestionCount, { n: products.length })}
                     accessibilityLabel={
                       products.length === 1 ? t.resultsA11yOne : fmt(t.resultsA11y, { n: products.length })
                     }

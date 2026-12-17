@@ -53,14 +53,43 @@ const searchQuery = z
   .transform((value) => value.replace(HIDDEN_CHARS_RE, " ").replace(/\s+/g, " ").trim())
   .pipe(z.string().min(1).max(100));
 
+const analysisText = z
+  .string()
+  .max(5000)
+  .transform((value) => value.replace(HIDDEN_CHARS_RE, " ").replace(/\s+/g, " ").trim())
+  .optional();
+
 export const AnalyzeRequestSchema = z.object({
-  imagesBase64: z.array(jpegDataUrl).min(1).max(MAX_IMAGES),
+  imagesBase64: z.array(jpegDataUrl).max(MAX_IMAGES).default([]),
   userCountry: market,
   userTimezone: timeZone,
   barcode: z
     .string()
     .regex(/^[0-9]{8,14}$/)
     .nullish(),
+  query: analysisText,
+  productQuery: analysisText,
+  text: analysisText,
+  ingredients: analysisText,
+  search: analysisText,
+}).superRefine((request, context) => {
+  const textInputs = [request.query, request.productQuery, request.text, request.ingredients, request.search].filter(
+    (value): value is string => typeof value === "string" && value.length > 0
+  );
+  if (textInputs.reduce((total, value) => total + value.length, 0) > 5000) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["text"],
+      message: "Combined product text must be 5,000 characters or fewer.",
+    });
+  }
+  if (request.imagesBase64.length === 0 && textInputs.length === 0) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["imagesBase64"],
+      message: "Provide at least one product image or non-empty product text.",
+    });
+  }
 });
 
 export const SearchRequestSchema = z.object({

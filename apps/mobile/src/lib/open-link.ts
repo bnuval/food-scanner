@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
 
-import { safeStoreUrl } from '@/shared/links';
+import { safeProductUrl, safeStoreUrl } from '@/shared/links';
 
 /**
  * Opens a retailer link only if it is an https URL on the store allowlist. Linking hands
@@ -22,6 +22,18 @@ export async function openStoreLink(raw: string, toolbarColor?: string): Promise
     } catch {
       return false;
     }
+  }
+}
+
+/** Opens a grounded product/source page in a Custom Tab after validating its HTTPS URL. */
+export async function openProductPage(raw: string, toolbarColor?: string): Promise<boolean> {
+  const url = safeProductUrl(raw);
+  if (!url) return false;
+  try {
+    await WebBrowser.openBrowserAsync(url, { toolbarColor, showTitle: true, enableBarCollapsing: true });
+    return true;
+  } catch {
+    return false;
   }
 }
 

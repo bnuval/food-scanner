@@ -40,7 +40,7 @@ UNDERSTAND THE RESULT
 FIND BETTER OPTIONS
 • Healthier alternatives available where you live
 • One tap to Amazon, Flipkart, Blinkit, Nykaa and other stores
-• Search for well-rated food and personal-care products
+• Search for food and personal-care products with links to source product pages
 
 PRIVATE BY DESIGN
 • No account, no ads, no tracking

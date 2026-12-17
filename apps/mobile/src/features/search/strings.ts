@@ -1,25 +1,25 @@
 import { defineStrings } from '@/i18n';
 import type { SearchCategory } from '@/shared/api-schema';
 
-/** Search tab strings. Trending terms are not here: they stay English (sent to the backend). */
+/** Search tab strings. Suggested search terms stay English (sent to the backend). */
 export const searchStrings = defineStrings({
   en: {
-    title: 'Find clean products',
-    subtitle: 'Vetted picks available in {market}',
+    title: 'Product search',
+    subtitle: 'Search-informed suggestions in {market}',
 
     categoryLabel: 'Product category',
     categoryFood: 'Food',
     categoryCosmetics: 'Cosmetics',
 
-    placeholderFood: 'Organic ketchup, dark chocolate, oats…',
-    placeholderCosmetics: 'Mineral sunscreen, toxin-free face wash…',
+    placeholderFood: 'Peanut butter, no palm oil, low-sugar ketchup…',
+    placeholderCosmetics: 'Mineral sunscreen, fragrance-free face wash…',
     fieldA11yFood: 'Search food products',
     fieldA11yCosmetics: 'Search cosmetics and personal-care products',
     fieldHint: 'Type a product, then press search',
     clearText: 'Clear search text',
     submit: 'Search',
 
-    trending: 'Trending',
+    trending: 'Try',
     trendingA11y: 'Search for {term}',
 
     recent: 'Recent searches',
@@ -27,49 +27,54 @@ export const searchStrings = defineStrings({
     clearRecentA11y: 'Clear recent searches',
     recentA11y: 'Search again for {term}',
 
-    introTitle: 'Find cleaner products',
-    introBody: 'Search any food or personal-care item to see AI-rated options, with clean-label scores and links to stores.',
+    introTitle: 'Find better-fit products',
+    introBody: 'Search for food or personal-care products to see AI-generated suggestions with links to product pages.',
 
-    loading: 'Finding vetted products…',
+    loading: 'Searching for relevant products…',
     waiting: 'Waiting for an internet connection…',
 
     resultsTitle: 'Suggested picks',
-    resultsSubtitle: 'AI clean-label scores · available in {market}',
-    vettedCountOne: '1 vetted',
-    vettedCount: '{n} vetted',
-    resultsA11yOne: '1 vetted product found',
-    resultsA11y: '{n} vetted products found',
+    resultsSubtitle: 'Search region: {market} · AI-generated details; verify the current label',
+    suggestionCountOne: '1 suggestion',
+    suggestionCount: '{n} suggestions',
+    resultsA11yOne: '1 product suggestion found',
+    resultsA11y: '{n} product suggestions found',
 
-    emptyTitle: 'No highly rated options found',
-    emptyBody: 'No highly rated options found for this search. Try a general term like “Peanut Butter” or “Ketchup”.',
+    emptyTitle: 'No supported matches found',
+    emptyBody: 'No relevant products with supporting product-page details were found. Try a different query or remove a requirement.',
 
     updateA11y: 'Update PureBite in the Play Store. Opens outside the app.',
 
     errorTitle: 'Search didn’t work',
 
-    buyOn: 'Buy on',
-    storeA11y: 'Buy {product} on {store}. Opens outside the app.',
-    keyIngredients: 'Key ingredients: {list}',
-    highlightsA11y: 'Highlights: {list}',
+    searchDetails: 'Search-reported details: {list}',
+    whyItMayMatch: 'Why this may match',
+    verifyDetails: 'Before buying',
+    notLabelVerified: 'AI-generated details may be incomplete. Check the current package; this is not label verification or medical advice.',
+    openProductPage: 'Open product/source page',
+    productPageA11y: 'Open the product/source page for {product}. Opens outside the app.',
+    keyIngredients: 'Ingredients stated on source page: {list}',
+    reportedHighlights: 'Search-reported highlights',
+    highlightsA11y: 'Search-reported highlights: {list}',
 
   },
   hi: {
-    title: 'शुद्ध उत्पाद खोजें',
-    subtitle: '{market} में उपलब्ध जाँचे-परखे विकल्प',
+    title: 'उत्पाद खोजें',
+    subtitle: '{market} के लिए खोज-आधारित सुझाव',
 
     categoryLabel: 'उत्पाद की श्रेणी',
     categoryFood: 'खाद्य',
     categoryCosmetics: 'कॉस्मेटिक्स',
 
-    placeholderFood: 'ऑर्गेनिक केचप, डार्क चॉकलेट, ओट्स…',
-    placeholderCosmetics: 'मिनरल सनस्क्रीन, टॉक्सिन-फ़्री फ़ेस वॉश…',
+    placeholderFood: 'पीनट बटर, पाम ऑयल रहित, कम चीनी वाला केचप…',
+    placeholderCosmetics: 'मिनरल सनस्क्रीन, बिना खुशबू वाला फ़ेस वॉश…',
     fieldA11yFood: 'खाद्य उत्पाद खोजें',
     fieldA11yCosmetics: 'कॉस्मेटिक्स और पर्सनल-केयर उत्पाद खोजें',
     fieldHint: 'उत्पाद का नाम लिखें, फिर खोजें दबाएँ',
     clearText: 'खोज का टेक्स्ट मिटाएँ',
     submit: 'खोजें',
 
-    trending: 'ट्रेंडिंग',
+    trending: 'आज़माएँ',
     trendingA11y: '{term} खोजें',
 
     recent: 'हाल की खोजें',
@@ -77,30 +82,35 @@ export const searchStrings = defineStrings({
     clearRecentA11y: 'हाल की खोजें मिटाएँ',
     recentA11y: '{term} फिर से खोजें',
 
-    introTitle: 'बेहतर और शुद्ध उत्पाद खोजें',
-    introBody: 'कोई भी खाद्य या पर्सनल-केयर उत्पाद खोजें और AI से आँके गए विकल्प, क्लीन-लेबल स्कोर और स्टोर लिंक के साथ देखें।',
+    introTitle: 'आपके लिए उपयुक्त उत्पाद खोजें',
+    introBody: 'खाद्य या पर्सनल-केयर उत्पाद खोजें और उत्पाद पेज के लिंक के साथ AI-जनित सुझाव देखें।',
 
-    loading: 'जाँचे-परखे उत्पाद खोजे जा रहे हैं…',
+    loading: 'मिलते-जुलते उत्पाद खोजे जा रहे हैं…',
     waiting: 'इंटरनेट कनेक्शन का इंतज़ार है…',
 
     resultsTitle: 'सुझाए गए विकल्प',
-    resultsSubtitle: 'AI क्लीन-लेबल स्कोर · {market} में उपलब्ध',
-    vettedCountOne: '1 जाँचा-परखा',
-    vettedCount: '{n} जाँचे-परखे',
-    resultsA11yOne: '1 जाँचा-परखा उत्पाद मिला',
-    resultsA11y: '{n} जाँचे-परखे उत्पाद मिले',
+    resultsSubtitle: 'खोज क्षेत्र: {market} · AI-जनित विवरण; मौजूदा लेबल जाँचें',
+    suggestionCountOne: '1 सुझाव',
+    suggestionCount: '{n} सुझाव',
+    resultsA11yOne: '1 उत्पाद सुझाव मिला',
+    resultsA11y: '{n} उत्पाद सुझाव मिले',
 
-    emptyTitle: 'अच्छे स्कोर वाला कोई विकल्प नहीं मिला',
-    emptyBody: 'इस खोज के लिए अच्छे स्कोर वाला कोई विकल्प नहीं मिला। “Peanut Butter” या “Ketchup” जैसा कोई सामान्य शब्द आज़माएँ।',
+    emptyTitle: 'समर्थित मिलान नहीं मिले',
+    emptyBody: 'उत्पाद पेज के विवरण से समर्थित कोई प्रासंगिक उत्पाद नहीं मिला। दूसरी खोज या कम शर्तें आज़माएँ।',
 
     updateA11y: 'Play Store में PureBite अपडेट करें। ऐप के बाहर खुलेगा।',
 
     errorTitle: 'खोज पूरी नहीं हो सकी',
 
-    buyOn: 'यहाँ से खरीदें',
-    storeA11y: '{product} को {store} पर खरीदें। ऐप के बाहर खुलेगा।',
-    keyIngredients: 'मुख्य सामग्री: {list}',
-    highlightsA11y: 'खूबियाँ: {list}',
+    searchDetails: 'खोज में बताए गए विवरण: {list}',
+    whyItMayMatch: 'यह क्यों मेल खा सकता है',
+    verifyDetails: 'खरीदने से पहले',
+    notLabelVerified: 'AI-जनित विवरण अधूरे हो सकते हैं। मौजूदा पैकेज जाँचें; यह लेबल सत्यापन या चिकित्सकीय सलाह नहीं है।',
+    openProductPage: 'उत्पाद/स्रोत पेज खोलें',
+    productPageA11y: '{product} का उत्पाद/स्रोत पेज खोलें। ऐप के बाहर खुलेगा।',
+    keyIngredients: 'स्रोत पेज पर बताई सामग्री: {list}',
+    reportedHighlights: 'खोज में बताई गई खूबियाँ',
+    highlightsA11y: 'खोज में बताई गई खूबियाँ: {list}',
 
   },
 });

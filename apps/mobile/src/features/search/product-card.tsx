@@ -3,21 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import { useShowMessage } from '@/components/alert';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { Card } from '@/components/surfaces';
-import { ScoreBadge } from '@/components/verdict';
 import { fmt, useStrings } from '@/i18n';
 import { common } from '@/i18n/common';
-import { openStoreLink } from '@/lib/open-link';
+import { openProductPage } from '@/lib/open-link';
 import type { Product } from '@/shared/api-schema';
 import { useTheme } from '@/theme';
 
 import { searchStrings } from './strings';
 
 /**
- * One vetted product from the clean-product search. Every field is AI-generated and
- * rendered as plain text only; store links go through the allowlisted openStoreLink.
+ * One search-informed product suggestion. AI-generated details are rendered as plain text;
+ * the grounded product page is opened only after HTTPS URL validation.
  */
 export function ProductCard({ product }: { product: Product }) {
   const { colors, radii, spacing } = useTheme();
@@ -26,8 +24,8 @@ export function ProductCard({ product }: { product: Product }) {
   const showMessage = useShowMessage();
   const displayName = product.brand ? `${product.brand} ${product.productName}` : product.productName;
 
-  const openStore = async (url: string) => {
-    const opened = await openStoreLink(url, colors.surface);
+  const openSource = async (url: string) => {
+    const opened = await openProductPage(url, colors.surface);
     if (!opened) showMessage(c.linkBlocked);
   };
 
@@ -44,39 +42,46 @@ export function ProductCard({ product }: { product: Product }) {
             {product.productName}
           </AppText>
         </View>
-        <ScoreBadge score={product.healthScore} />
       </View>
 
       {product.verdictReason ? (
-        <AppText variant="bodyMedium" color="onSurfaceVariant">
-          {product.verdictReason}
-        </AppText>
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {t.whyItMayMatch}
+          </AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {product.verdictReason}
+          </AppText>
+        </View>
       ) : null}
 
       {product.highlights.length > 0 ? (
-        <View
-          accessible
-          accessibilityLabel={fmt(t.highlightsA11y, { list: product.highlights.join(', ') })}
-          style={[styles.wrap, { gap: spacing.sm }]}>
-          {product.highlights.map((highlight, i) => (
-            <View
-              key={`${i}-${highlight}`}
-              style={[
-                styles.tag,
-                {
-                  backgroundColor: colors.surfaceContainerHigh,
-                  borderRadius: radii.sm,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: spacing.xs,
-                  gap: spacing.xs,
-                },
-              ]}>
-              <Icon name="check" size={16} color="primary" />
-              <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.tagText}>
-                {highlight}
-              </AppText>
-            </View>
-          ))}
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {t.reportedHighlights}
+          </AppText>
+          <View
+            accessible
+            accessibilityLabel={fmt(t.highlightsA11y, { list: product.highlights.join(', ') })}
+            style={[styles.wrap, { gap: spacing.sm }]}>
+            {product.highlights.map((highlight, i) => (
+              <View
+                key={`${i}-${highlight}`}
+                style={[
+                  styles.tag,
+                  {
+                    backgroundColor: colors.surfaceContainerHigh,
+                    borderRadius: radii.sm,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.xs,
+                  },
+                ]}>
+                <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.tagText}>
+                  {highlight}
+                </AppText>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -86,30 +91,29 @@ export function ProductCard({ product }: { product: Product }) {
         </AppText>
       ) : null}
 
-      {product.stores.length > 0 ? (
-        <View
-          style={[
-            styles.stores,
-            { borderTopColor: colors.outlineVariant, paddingTop: spacing.md, gap: spacing.sm },
-          ]}>
-          <AppText variant="labelMedium" color="onSurfaceVariant">
-            {t.buyOn}
+      <View style={[styles.stores, { borderTopColor: colors.outlineVariant, paddingTop: spacing.md, gap: spacing.sm }]}>
+        {product.requirementsEvidence.length > 0 ? (
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            {fmt(t.searchDetails, { list: product.requirementsEvidence.join('; ') })}
           </AppText>
-          <View style={[styles.wrap, { gap: spacing.sm }]}>
-            {product.stores.map((store, i) => (
-              <Button
-                key={`${i}-${store.url}`}
-                label={store.name}
-                icon="openInNew"
-                variant={i === 0 ? 'tonal' : 'outlined'}
-                accessibilityLabel={fmt(t.storeA11y, { product: displayName, store: store.name })}
-                accessibilityRole="link"
-                onPress={() => void openStore(store.url)}
-              />
-            ))}
-          </View>
+        ) : null}
+        <View>
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {t.verifyDetails}
+          </AppText>
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            {t.notLabelVerified}
+          </AppText>
         </View>
-      ) : null}
+        <Button
+          label={t.openProductPage}
+          icon="openInNew"
+          variant="tonal"
+          accessibilityLabel={fmt(t.productPageA11y, { product: displayName })}
+          accessibilityRole="link"
+          onPress={() => void openSource(product.productUrl)}
+        />
+      </View>
     </Card>
   );
 }
@@ -124,7 +128,6 @@ export function ProductCardSkeleton() {
           <Skeleton width="30%" height={12} />
           <Skeleton width="75%" height={18} />
         </View>
-        <Skeleton width={72} height={28} radius={radii.full} />
       </View>
       <View style={{ gap: spacing.xs }}>
         <Skeleton height={14} />
@@ -134,10 +137,7 @@ export function ProductCardSkeleton() {
         <Skeleton width={96} height={24} radius={radii.sm} />
         <Skeleton width={120} height={24} radius={radii.sm} />
       </View>
-      <View style={[styles.wrap, { gap: spacing.sm }]}>
-        <Skeleton width={112} height={40} radius={radii.full} />
-        <Skeleton width={112} height={40} radius={radii.full} />
-      </View>
+      <Skeleton width="70%" height={40} radius={radii.full} />
     </Card>
   );
 }

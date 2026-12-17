@@ -142,64 +142,66 @@ describe('AnalysisResultSchema', () => {
 });
 
 describe('SearchResponseSchema', () => {
-  it('keeps only allowlisted store links and names unnamed ones', () => {
+  it('keeps a safe source URL and supporting search details', () => {
     const r = SearchResponseSchema.parse({
       products: [
         {
           brand: 'Pintola',
-          productName: 'Peanut Butter',
+          productName: '  Peanut Butter  ',
+          productUrl: 'https://www.pintola.in/products/peanut-butter',
           healthScore: 91,
-          verdictReason: 'Clean',
-          stores: [
-            { name: 'Amazon', url: 'https://www.amazon.in/s?k=pintola' },
-            { name: '', url: 'https://www.flipkart.com/search?q=pintola' },
-            { name: 'Evil', url: 'intent://evil#Intent;end' },
-          ],
+          verdictReason: 'Made with peanuts.',
+          requirementsEvidence: ['  Peanuts listed as the main ingredient.  '],
+          keyIngredients: ['Peanuts'],
         },
       ],
     });
-    expect(r.products[0].stores).toEqual([
-      { name: 'Amazon', url: 'https://www.amazon.in/s?k=pintola' },
-      { name: 'Flipkart', url: 'https://www.flipkart.com/search?q=pintola' },
-    ]);
+    expect(r.products[0]).toMatchObject({
+      productName: 'Peanut Butter',
+      productUrl: 'https://www.pintola.in/products/peanut-butter',
+      requirementsEvidence: ['Peanuts listed as the main ingredient.'],
+      keyIngredients: ['Peanuts'],
+    });
+    expect(r.products[0]).not.toHaveProperty('healthScore');
   });
 
-  it('drops products without a name and tolerates a missing products array', () => {
-    expect(SearchResponseSchema.parse({ products: [{ brand: 'X', healthScore: 90 }] }).products).toEqual([]);
+  it('drops products without a name, safe source URL, or supporting details', () => {
+    expect(SearchResponseSchema.parse({
+      products: [
+        { productName: 'Missing source', requirementsEvidence: ['Details'] },
+        { productName: 'Unsafe source', productUrl: 'http://example.com/item', requirementsEvidence: ['Details'] },
+        { productName: 'Unsubstantiated', productUrl: 'https://example.com/item' },
+        { productName: '', productUrl: 'https://example.com/item', requirementsEvidence: ['Details'] },
+      ],
+    }).products).toEqual([]);
     expect(SearchResponseSchema.parse({}).products).toEqual([]);
   });
 
-  it('drops products without a usable score instead of showing them as 0/100', () => {
-    const r = SearchResponseSchema.parse({
-      products: [
-        { productName: 'No score' },
-        { productName: 'Null score', healthScore: null },
-        { productName: 'Junk score', healthScore: 'high' },
-        { productName: 'Rated', healthScore: '88.4' },
-      ],
-    });
-    expect(r.products.map((p) => [p.productName, p.healthScore])).toEqual([['Rated', 88]]);
+  it('rejects local hosts, IP addresses, and custom ports for product pages', () => {
+    const products = [
+      'https://localhost/item',
+      'https://127.0.0.1/item',
+      'https://example.com:8443/item',
+      'https://example.com.local/item',
+    ].map((productUrl) => ({
+      productName: 'Product',
+      productUrl,
+      requirementsEvidence: ['Details'],
+    }));
+    expect(SearchResponseSchema.parse({ products }).products).toEqual([]);
   });
 
-  it('keeps the score the AI gave, clamped to 0..100', () => {
-    const r = SearchResponseSchema.parse({
-      products: [
-        { productName: 'Low', healthScore: 42 },
-        { productName: 'Over', healthScore: 140 },
-      ],
-    });
-    expect(r.products.map((p) => p.healthScore)).toEqual([42, 100]);
-  });
-
-  it('caps the product list and per-product lists', () => {
+  it('caps the product list and per-product detail lists', () => {
     const r = SearchResponseSchema.parse({
       products: Array.from({ length: 20 }, (_, i) => ({
         productName: `P${i}`,
-        healthScore: 80,
+        productUrl: `https://example.com/product/${i}`,
+        requirementsEvidence: Array.from({ length: 20 }, (_, j) => `d${j}`),
         highlights: Array.from({ length: 20 }, (_, j) => `h${j}`),
       })),
     });
     expect(r.products).toHaveLength(8);
+    expect(r.products[0].requirementsEvidence).toHaveLength(6);
     expect(r.products[0].highlights).toHaveLength(8);
   });
 });
@@ -218,6 +220,16 @@ describe('request schemas', () => {
     expect(AnalyzeRequestSchema.safeParse({ ...ok, userCountry: 'Mars' }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ ...ok, barcode: '8901234567890' }).success).toBe(true);
     expect(AnalyzeRequestSchema.safeParse({ ...ok, barcode: '12ab' }).success).toBe(false);
+    expect(AnalyzeRequestSchema.safeParse({ ...ok, imagesBase64: [], ingredients: 'Sugar, salt, and oil' }).success).toBe(true);
+    expect(AnalyzeRequestSchema.safeParse({ ...ok, imagesBase64: [], query: '   ' }).success).toBe(false);
+    expect(
+      AnalyzeRequestSchema.safeParse({
+        ...ok,
+        imagesBase64: [],
+        query: 'x'.repeat(3000),
+        ingredients: 'y'.repeat(2001),
+      }).success,
+    ).toBe(false);
   });
 
   it('validates search requests', () => {

@@ -40,6 +40,25 @@ export function safeStoreUrl(raw: unknown): string | null {
   return `https://${host}${match[2] ?? '/'}`;
 }
 
+/** Returns a plain public HTTPS product page URL, excluding local/IP hosts and custom ports. */
+export function safeProductUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (value.length === 0 || value.length > 2048) return null;
+  const match = HTTPS_URL.exec(value);
+  if (!match) return null;
+
+  const host = match[1].toLowerCase();
+  const labels = host.split('.');
+  const isDnsName =
+    labels.length > 1 &&
+    labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+  const isIpv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  if (!isDnsName || isIpv4 || host === 'localhost' || host.endsWith('.local')) return null;
+
+  return `https://${host}${match[2] ?? '/'}`;
+}
+
 /** Display name for an allowlisted store URL, used when the backend gives no name. */
 export function storeNameFromUrl(url: string): string {
   const match = HTTPS_URL.exec(url);

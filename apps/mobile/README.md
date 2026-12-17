@@ -30,8 +30,9 @@ alternatives you can buy nearby. Android ships first; iOS builds from the same c
 - Healthier alternatives with "Buy on Amazon/Flipkart/…" buttons (opens the store app if
   installed), share the result, report a problem, delete.
 
-**Search** — find well-rated food or cosmetics, with trending suggestions, recent searches and
-store links for your market.
+**Search** — find food or cosmetics suggestions grounded in web search, with recent searches and
+links to product pages. Details are AI-generated, may be incomplete, and should be checked against
+the current product label.
 
 **History** — every scan is saved on the phone only (up to 500), with Buy/Avoid filters, swipe to
 delete and works offline.

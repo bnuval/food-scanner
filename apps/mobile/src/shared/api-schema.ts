@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 
-import { safeStoreUrl, storeNameFromUrl } from './links';
+import { safeProductUrl, safeStoreUrl } from './links';
 import { MARKETS } from './market';
 
 // Hermes has no `new Function`; skip zod's eval-based fast path instead of probing for it.
@@ -63,12 +63,27 @@ const list = <T extends z.ZodType>(item: T, max: number) =>
 // ---------- Requests ----------
 
 export const AnalyzeRequestSchema = z.object({
-  imagesBase64: z.array(z.string().startsWith('data:image/jpeg;base64,')).min(1).max(MAX_PHOTOS),
+  imagesBase64: z.array(z.string().startsWith('data:image/jpeg;base64,')).max(MAX_PHOTOS).default([]),
   userCountry: z.enum(MARKETS),
   userTimezone: z.string().max(64),
   /** Optional EAN/UPC detected on-device; extra context for the backend. */
   barcode: z.string().regex(/^[0-9]{8,14}$/).optional(),
-});
+  query: z.string().trim().max(5000).optional(),
+  productQuery: z.string().trim().max(5000).optional(),
+  text: z.string().trim().max(5000).optional(),
+  ingredients: z.string().trim().max(5000).optional(),
+  search: z.string().trim().max(5000).optional(),
+}).refine(
+  (request) => {
+    const textInputs = [request.query, request.productQuery, request.text, request.ingredients, request.search].filter(
+      (value): value is string => typeof value === 'string' && value.length > 0,
+    );
+    return (
+      textInputs.reduce((total, value) => total + value.length, 0) <= 5000 &&
+      (request.imagesBase64.length > 0 || textInputs.length > 0)
+    );
+  },
+);
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>;
 
 export const SEARCH_CATEGORIES = ['food', 'cosmetics'] as const;
@@ -205,32 +220,26 @@ export type AnalysisResult = z.output<typeof AnalysisResultSchema>;
 export type FlaggedIngredient = AnalysisResult['flaggedIngredients'][number];
 export type Alternative = AnalysisResult['alternatives'][number];
 
-const StoreLinkSchema = z
-  .object({ name: text(30), url: z.unknown().optional().transform(safeStoreUrl) })
-  .transform((s) => (s.url ? { name: s.name || storeNameFromUrl(s.url), url: s.url } : null));
-
-const ProductSchema = z
-  .object({
-    brand: text(60),
-    productName: text(120),
-    healthScore: score,
-    verdictReason: text(500),
-    keyIngredients: list(text(60).refine((s) => s.length > 0), 10),
-    highlights: list(text(60).refine((s) => s.length > 0), 8),
-    stores: list(StoreLinkSchema, 6),
-  })
-  .transform(({ healthScore, ...p }, ctx) => {
-    // A product without a name or a usable score is dropped, never shown as "0/100".
-    if (p.productName.length === 0 || healthScore === null) {
-      ctx.issues.push({ code: 'custom', message: 'Product needs a name and a score', input: p });
-      return z.NEVER;
-    }
-    return {
-      ...p,
-      healthScore,
-      stores: p.stores.filter((s): s is { name: string; url: string } => s !== null),
-    };
-  });
+const ProductSchema = z.object({
+  brand: text(60),
+  productName: text(120),
+  productUrl: z.unknown().optional().transform(safeProductUrl),
+  verdictReason: text(500),
+  requirementsEvidence: list(text(160).refine((s) => s.length > 0), 6),
+  keyIngredients: list(text(60).refine((s) => s.length > 0), 10),
+  highlights: list(text(60).refine((s) => s.length > 0), 8),
+}).transform((product, ctx) => {
+  const productUrl = product.productUrl;
+  if (product.productName.length === 0 || !productUrl || product.requirementsEvidence.length === 0) {
+    ctx.issues.push({
+      code: 'custom',
+      message: 'Product needs a name, source page, and supporting details',
+      input: product,
+    });
+    return z.NEVER;
+  }
+  return { ...product, productUrl };
+});
 
 export const SearchResponseSchema = z.object({ products: list(ProductSchema, 8) });
 export type SearchResponse = z.output<typeof SearchResponseSchema>;

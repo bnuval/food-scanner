@@ -15,6 +15,23 @@ const LAST_RESORT_MODEL = "gemini-3.8-flash";
 const MAX_OUTPUT_TOKENS = 8192;
 
 export class GeminiNotConfiguredError extends Error {}
+export class GeminiQuotaExceededError extends Error {}
+
+function providerErrorSummary(responseText: string): string {
+  try {
+    const body = JSON.parse(responseText);
+    const providerError = body?.error;
+    if (!providerError || typeof providerError !== "object") return responseText.slice(0, 1000);
+    return JSON.stringify({
+      code: providerError.code,
+      status: providerError.status,
+      message: providerError.message,
+      details: providerError.details,
+    }).slice(0, 1500);
+  } catch {
+    return responseText.slice(0, 1000);
+  }
+}
 
 export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
 
@@ -30,6 +47,8 @@ type GenerateJsonOptions = {
   timeoutsMs: readonly number[];
   /** Return the first valid model result and cancel remaining requests. */
   raceModels?: boolean;
+  /** Ground this response in Google Search and return the grounding metadata. */
+  googleSearch?: boolean;
 };
 type ModelResult = { provider: "gemini" | "openai" | "groq"; attempt: number; result: unknown };
 type ExternalProvider = {
@@ -47,17 +66,20 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<unknown> 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new GeminiNotConfiguredError("GEMINI_API_KEY is not set");
 
-  const modelCandidates = [
-    process.env.GEMINI_MODEL?.trim() || PRIMARY_MODEL,
-    process.env.GEMINI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL,
-    process.env.GEMINI_LAST_RESORT_MODEL?.trim() || LAST_RESORT_MODEL,
-  ];
+  const modelCandidates = opts.googleSearch
+    ? [process.env.GEMINI_MODEL?.trim() || PRIMARY_MODEL, LAST_RESORT_MODEL]
+    : [
+        process.env.GEMINI_MODEL?.trim() || PRIMARY_MODEL,
+        process.env.GEMINI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL,
+        process.env.GEMINI_LAST_RESORT_MODEL?.trim() || LAST_RESORT_MODEL,
+      ];
   const models = modelCandidates
     .filter((model, index) => modelCandidates.indexOf(model) === index)
     .slice(0, opts.timeoutsMs.length);
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: opts.systemInstruction }] },
     contents: [{ role: "user", parts: opts.parts }],
+    ...(opts.googleSearch ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: {
       temperature: 0,
       maxOutputTokens: opts.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
@@ -88,7 +110,11 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<unknown> 
         signal: controller.signal,
       });
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+        const responseText = await res.text();
+        if (res.status === 429) {
+          throw new GeminiQuotaExceededError(`HTTP 429: ${providerErrorSummary(responseText)}`);
+        }
+        throw new Error(`HTTP ${res.status}: ${providerErrorSummary(responseText).slice(0, 300)}`);
       }
 
       const data = await res.json();
@@ -101,7 +127,17 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<unknown> 
         const reason = candidate?.finishReason ?? data?.promptFeedback?.blockReason ?? "unknown";
         throw new Error(`no text in response (${reason})`);
       }
-      return { provider: "gemini", attempt, result: JSON.parse(text) } satisfies ModelResult;
+      const result = JSON.parse(text);
+      return {
+        provider: "gemini",
+        attempt,
+        result: opts.googleSearch
+          ? {
+              response: result,
+              groundingMetadata: candidate.groundingMetadata ?? null,
+            }
+          : result,
+      } satisfies ModelResult;
     } catch (err) {
       if (!controller.signal.aborted || timedOut) {
         const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -193,5 +229,6 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<unknown> 
       lastError = error;
     }
   }
+  if (lastError instanceof GeminiQuotaExceededError) throw lastError;
   throw new Error("All AI attempts failed", { cause: lastError });
 }

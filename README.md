@@ -34,8 +34,12 @@ compliance assessment.
 On the web, an identical compressed photo set in the same market reuses its saved result in that
 browser for up to 30 days; only the analysis result and a photo hash are cached, not the photo.
 
-**Product search** — find highly rated food or cosmetics for a query, with links to Amazon,
-Flipkart, Blinkit, Nykaa (India) or Amazon, Walmart, Target, Sephora (US).
+**Product search** — search the web with Gemini Google Search grounding for relevant food or
+cosmetics suggestions. Product links must come from grounding sources; search-derived details are
+AI-generated, not label-verified, and users should check current packaging. Search does not assign
+health scores or claim availability. Explicit ingredient exclusions are treated as hard filters.
+Pee Safe products are excluded. Google Search grounding may incur search-query charges; check
+current Gemini API pricing and quotas.
 
 **Markets** — India, United States, United Kingdom, European Union, Australia and UAE
 (inferred from the device time zone; changeable in the mobile app).
@@ -62,7 +66,7 @@ Admin password attempts are also unlimited, so use a strong, unique password.
 
 | Route | Body |
 |---|---|
-| `/api/analyze` | `{ imagesBase64: string[1..3] (JPEG data URLs ≤ 1.5 MB), userCountry, userTimezone, barcode? }` |
+| `/api/analyze` | `{ imagesBase64?: string[0..3] (JPEG data URLs ≤ 1.5 MB), query? / productQuery? / text? / ingredients? / search? (combined text ≤ 5,000 chars), userCountry?, userTimezone?, barcode? }` (requires an image or non-empty text) |
 | `/api/search-products` | `{ query (≤ 100 chars), categoryType: "food" \| "cosmetics", userCountry }` |
 | `/api/track` | `{ path, country }` |
 | `/api/admin/stats` | `{ password }` |
@@ -82,9 +86,10 @@ echo "GEMINI_API_KEY=your-gemini-api-key" > .env.local
 npm run dev               # http://localhost:3000
 ```
 
-The Gemini key is enough to try scanning and search. Add `OPENAI_API_KEY` and/or `GROQ_API_KEY` to
-enable independent-provider analysis fallbacks. `npm run lint` and `npm run build` must pass before
-you push.
+The Gemini key is enough to try scanning and search. Product search uses Gemini's Google Search
+grounding; image URLs are shown only when the grounded response provides one. Add `OPENAI_API_KEY`
+and/or `GROQ_API_KEY` to enable independent-provider analysis fallbacks. `npm run lint` and
+`npm run build` must pass before you push.
 
 ## Environment variables
 
