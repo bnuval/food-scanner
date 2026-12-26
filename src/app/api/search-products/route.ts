@@ -296,13 +296,7 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
   } catch (error) {
     if (error instanceof GeminiQuotaExceededError) {
       console.error(`[search] ${meta.requestId}: Gemini or Google Search quota/rate limit response`);
-      return NextResponse.json(
-        {
-          code: "SERVICE_UNAVAILABLE",
-          error: "Google Search was rejected by a Gemini quota or rate limit. Check the Google AI Studio project used by GEMINI_API_KEY, including model and Google Search grounding limits.",
-        },
-        { status: 503, headers }
-      );
+      return errorResponse(503, "SERVICE_UNAVAILABLE", headers);
     }
     if (error instanceof GeminiNotConfiguredError) {
       console.error(`[search] ${meta.requestId}: ${error.message}`);
