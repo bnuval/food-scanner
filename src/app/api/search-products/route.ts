@@ -326,7 +326,16 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
     // Model-supplied URLs can be invented; never show a link that 404s.
     const liveFlags = await Promise.all(candidates.map((item) => urlIsLive(item.productUrl)));
     const products = candidates
-      .filter((_item, index) => liveFlags[index])
+      .map((item, index) =>
+        liveFlags[index]
+          ? item
+          : {
+              ...item,
+              // Dead/invented product URL: link to a Google search for the exact
+              // healthy product instead of showing a 404.
+              productUrl: `https://www.google.com/search?q=${encodeURIComponent(`${item.brand} ${item.productName} buy India`)}`,
+            }
+      )
       .slice(0, 4)
       .map((item) => {
         return {
