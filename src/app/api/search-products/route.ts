@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Keep both attempts within the synchronous function window on Netlify.
-const ATTEMPT_TIMEOUTS_MS: [number, number] = [12_000, 8_000];
+const ATTEMPT_TIMEOUTS_MS: [number, number] = [10_000, 15_000];
 const MAX_BODY_BYTES = 8 * 1024;
 
 function isSafeHttpsUrl(value: unknown): value is string {
@@ -277,10 +277,9 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
         googleSearch: true,
       });
     } catch (error) {
-      if (!(error instanceof GeminiQuotaExceededError)) throw error;
+      console.warn(`[search] ${meta.requestId}: grounded search failed, using ungrounded fallback`);
       // Grounding quota exhausted: fall back to a plain model search so users still get
       // results. Brand/product-type matching below still filters wrong-brand products.
-      console.warn(`[search] ${meta.requestId}: grounding quota hit, using ungrounded fallback`);
       const fallback = await generateJson({
         label: "search-fallback",
         requestId: meta.requestId,
