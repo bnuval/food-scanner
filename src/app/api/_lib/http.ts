@@ -145,7 +145,7 @@ export function checkRateLimit(
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
     if (rateBuckets.size > 10000) {
-      for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
+      rateBuckets.forEach((v, k) => { if (v.resetAt <= now) rateBuckets.delete(k); });
     }
     return null;
   }

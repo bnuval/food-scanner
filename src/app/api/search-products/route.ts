@@ -102,7 +102,7 @@ function productMatchesSource(product: SearchProduct, sourceTitle: string, query
   // Brand must actually appear on the linked page, otherwise Gemini paired a real URL with a wrong brand.
   if (brandTokens.length && !brandTokens.some(t => haystack.includes(" " + t))) return false;
   // At least one meaningful product/query word (e.g. "ketchup") must appear on the linked page.
-  const categoryTokens = [...new Set([...nameTokens, ...queryTokens])];
+  const categoryTokens = Array.from(new Set(nameTokens.concat(queryTokens)));
   if (categoryTokens.length && !categoryTokens.some(t => haystack.includes(" " + t))) return false;
   return true;
 }
