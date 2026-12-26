@@ -115,6 +115,22 @@ function productMatchesSource(product: SearchProduct, sourceTitle: string, query
   return true;
 }
 
+
+async function urlIsLive(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(6000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; PureBiteAI/1.0)" },
+    });
+    // 403/405/429 usually means bot protection on a real page; only clear 404/410 are dead.
+    return res.status !== 404 && res.status !== 410;
+  } catch {
+    return false;
+  }
+}
+
 function cleanStringList(value: unknown, maxItems: number, maxLength: number): string[] {
   return Array.isArray(value)
     ? value
@@ -304,8 +320,13 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
 
     const groundedUrls = new Set(sources.map((source) => source.url));
     const sourceByUrl = new Map(sources.map((source) => [source.url, source.title]));
-    const products = generatedSearchResult.products
+    const candidates = generatedSearchResult.products
       .filter((item): item is SearchProduct => isQualifiedProduct(item, groundedUrls, ungrounded) && !isPeeSafeProduct(item) && productMatchesSource(item, sourceByUrl.get(item.productUrl) ?? "", query))
+      .slice(0, 6);
+    // Model-supplied URLs can be invented; never show a link that 404s.
+    const liveFlags = await Promise.all(candidates.map((item) => urlIsLive(item.productUrl)));
+    const products = candidates
+      .filter((_item, index) => liveFlags[index])
       .slice(0, 4)
       .map((item) => {
         return {
