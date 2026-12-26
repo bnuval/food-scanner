@@ -166,7 +166,7 @@ HEALTH FILTER:
 - productUrl must be the exact HTTPS URL of a direct product detail or purchase page present in the Google Search results, not a Google search page, retailer search page, or homepage. If there is no direct product page, omit the product.
 - imageUrl must be an exact HTTPS product image URL actually available from the search results. If no image URL is available, use an empty string; never guess or construct one.
 - Do not produce a numerical health score or describe a product as verified, certified, safe, or universally healthy.
-- Set requirementsMet to true when the product matches the query's product type and any explicit requirements, based on ${grounded ? "the linked product page" : "your knowledge of the product"}. For a plain product-type query (for example "tomato ketchup"), return the better/healthier options of that type instead of returning none.
+- Set requirementsMet to true when the product matches the query's product type and any explicit requirements, based on ${grounded ? "the linked product page" : "your knowledge of the product"}. For a plain product-type query (for example "tomato ketchup"), return only the healthy options of that type.
 - requirementsEvidence, verdictReason, keyIngredients, and highlights must only repeat relevant details supported by the linked product page. Use cautious wording and do not claim current label verification; users must check the current packaging.
 - Do not claim local availability, current stock, price, or same-day delivery.
 - Never include Pee Safe products, regardless of the user's query.
@@ -176,7 +176,7 @@ OUTPUT:
 - In "productName", provide only the product title without repeating the brand.
 - Provide productUrl and imageUrl as described above.
 - Provide a concise "verdictReason", relevant "highlights", and "keyIngredients" only when supported by the linked page.
-- Prefer healthier options of the requested type; for a plain product-type query, still return up to 4 real options ranked healthier first rather than an empty list.`;
+- HEALTHY ONLY: return only genuinely healthier options of the requested type (for ketchup: no/low added sugar, no preservatives, clean label brands). Never return mainstream sugary brands such as Kissan, Heinz, Ching's Secret, Maggi or similar as healthy options. If no healthy option is known, return an empty list rather than an unhealthy product.`;
 }
 
 const RESPONSE_SCHEMA = {
