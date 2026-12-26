@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import AnalyticsTracker from "../components/AnalyticsTracker";
@@ -17,6 +17,8 @@ const structuredData = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://purebitehealthai.in"),
+  alternates: { canonical: "/" },
   title: "PureBite AI | Healthy Food & Cosmetic Ingredient Scanner",
   description:
     "Scan packaged food and cosmetic labels with AI, check ingredients, get a health score, and search for healthier food and personal-care products.",
@@ -26,9 +28,12 @@ export const metadata: Metadata = {
       "Scan packaged food and cosmetic labels with AI, check ingredients, and discover healthier products.",
     siteName: "PureBite AI",
     type: "website",
+    url: "https://purebitehealthai.in",
+    images: [{ url: "/purebite-home-hero.png", width: 1200, height: 630, alt: "PureBite AI" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
+    images: ["/purebite-home-hero.png"],
     title: "PureBite AI | Healthy Food & Cosmetic Ingredient Scanner",
     description:
       "Scan packaged food and cosmetic labels with AI, check ingredients, and discover healthier products.",
