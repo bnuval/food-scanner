@@ -66,7 +66,7 @@ type SearchProduct = {
   highlights?: string[];
 };
 
-function isQualifiedProduct(value: unknown, groundedUrls: Set<string>): value is SearchProduct {
+function isQualifiedProduct(value: unknown, groundedUrls: Set<string>, ungrounded = false): value is SearchProduct {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const product = value as Record<string, unknown>;
 
@@ -76,7 +76,7 @@ function isQualifiedProduct(value: unknown, groundedUrls: Set<string>): value is
     typeof product.productName === "string" &&
     product.productName.trim().length > 0 &&
     isDirectProductUrl(product.productUrl) &&
-    groundedUrls.has(product.productUrl) &&
+    (ungrounded || groundedUrls.has(product.productUrl)) &&
     (product.imageUrl === "" || isSafeHttpsUrl(product.imageUrl)) &&
     typeof product.verdictReason === "string" &&
     product.verdictReason.trim().length > 0 &&
@@ -96,6 +96,14 @@ function tokens(value: string): string[] {
 }
 function productMatchesSource(product: SearchProduct, sourceTitle: string, query: string): boolean {
   const haystack = " " + tokens(sourceTitle + " " + product.productUrl).join(" ") + " ";
+  if (!sourceTitle) {
+    // Ungrounded fallback: no page title to verify against. At least require the product
+    // type from the query to appear in the product name, so a ketchup search cannot
+    // return a shampoo even without grounding.
+    const nameHaystack = " " + tokens(product.productName).join(" ") + " ";
+    const qTokens = tokens(query).filter(t => !STOP_WORDS.has(t));
+    return qTokens.length === 0 || qTokens.some(t => nameHaystack.includes(" " + t));
+  }
   const brandTokens = tokens(product.brand);
   const nameTokens = tokens(product.productName).filter(t => !STOP_WORDS.has(t));
   const queryTokens = tokens(query).filter(t => !STOP_WORDS.has(t));
@@ -233,22 +241,41 @@ export async function POST(req: NextRequest) {
 
     const { query, categoryType, userCountry: detectedCountry } = parsed.data;
 
-    const result = await generateJson({
-      label: "search",
-      requestId: meta.requestId,
-      systemInstruction: systemInstruction(detectedCountry, categoryType),
-      parts: [
-        {
-          text: `<user_data>
+    const searchParts = [
+      {
+        text: `<user_data>
 ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCountry })}
 </user_data>`,
-        },
-      ],
-      responseSchema: RESPONSE_SCHEMA,
-      maxOutputTokens: 4096,
-      timeoutsMs: ATTEMPT_TIMEOUTS_MS,
-      googleSearch: true,
-    });
+      },
+    ];
+    let result: unknown;
+    try {
+      result = await generateJson({
+        label: "search",
+        requestId: meta.requestId,
+        systemInstruction: systemInstruction(detectedCountry, categoryType),
+        parts: searchParts,
+        responseSchema: RESPONSE_SCHEMA,
+        maxOutputTokens: 4096,
+        timeoutsMs: ATTEMPT_TIMEOUTS_MS,
+        googleSearch: true,
+      });
+    } catch (error) {
+      if (!(error instanceof GeminiQuotaExceededError)) throw error;
+      // Grounding quota exhausted: fall back to a plain model search so users still get
+      // results. Brand/product-type matching below still filters wrong-brand products.
+      console.warn(`[search] ${meta.requestId}: grounding quota hit, using ungrounded fallback`);
+      const fallback = await generateJson({
+        label: "search-fallback",
+        requestId: meta.requestId,
+        systemInstruction: systemInstruction(detectedCountry, categoryType),
+        parts: searchParts,
+        responseSchema: RESPONSE_SCHEMA,
+        maxOutputTokens: 4096,
+        timeoutsMs: ATTEMPT_TIMEOUTS_MS,
+      });
+      result = { response: fallback, groundingMetadata: null, ungrounded: true };
+    }
 
     if (!result || typeof result !== "object" || Array.isArray(result)) {
       console.error(`[search] ${meta.requestId}: model returned invalid grounded result`);
@@ -268,8 +295,9 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
       return errorResponse(502, "SEARCH_FAILED", headers);
     }
 
+    const ungrounded = groundedResult.ungrounded === true;
     const sources = groundingSources(groundedResult.groundingMetadata);
-    if (sources.length === 0) {
+    if (!ungrounded && sources.length === 0) {
       console.error(`[search] ${meta.requestId}: Google Search returned no grounding sources`);
       return errorResponse(502, "SEARCH_FAILED", headers);
     }
@@ -277,7 +305,7 @@ ${JSON.stringify({ query, category: categoryType, userMarketCountry: detectedCou
     const groundedUrls = new Set(sources.map((source) => source.url));
     const sourceByUrl = new Map(sources.map((source) => [source.url, source.title]));
     const products = generatedSearchResult.products
-      .filter((item): item is SearchProduct => isQualifiedProduct(item, groundedUrls) && !isPeeSafeProduct(item) && productMatchesSource(item, sourceByUrl.get(item.productUrl) ?? "", query))
+      .filter((item): item is SearchProduct => isQualifiedProduct(item, groundedUrls, ungrounded) && !isPeeSafeProduct(item) && productMatchesSource(item, sourceByUrl.get(item.productUrl) ?? "", query))
       .slice(0, 4)
       .map((item) => {
         return {
