@@ -1,6 +1,6 @@
 import { scryptSync, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { errorResponse, readJsonBody } from "../../_lib/http";
+import {errorResponse, readJsonBody, checkRateLimit } from "../../_lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +20,8 @@ function passwordMatches(candidate: string, storedHash: unknown): boolean {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = checkRateLimit(req, "admin", 10, 15 * 60 * 1000);
+  if (limited) return limited;
   try {
     const body = await readJsonBody(req, MAX_BODY_BYTES);
     if ("failure" in body) return errorResponse(body.failure, "INVALID_REQUEST");

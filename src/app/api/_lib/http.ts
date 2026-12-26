@@ -8,7 +8,8 @@ export type ErrorCode =
   | "SERVICE_UNAVAILABLE"
   | "ANALYSIS_FAILED"
   | "SEARCH_FAILED"
-  | "STATS_FAILED";
+  | "STATS_FAILED"
+  | "RATE_LIMITED";
 
 // Static, user-safe text. The web pages show `error` as-is; the mobile app only looks at the status.
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
@@ -19,6 +20,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   ANALYSIS_FAILED: "We could not complete the label analysis. Please try again in a moment.",
   SEARCH_FAILED: "Could not find products right now. Please try again.",
   STATS_FAILED: "Failed to load stats.",
+  RATE_LIMITED: "Too many requests. Please wait a while and try again.",
 };
 
 export function errorResponse(
@@ -120,4 +122,37 @@ export function hashIdentifier(value: string): string {
     ? createHmac("sha256", secret).update(value).digest("hex")
     : createHash("sha256").update(`purebite:${value}`).digest("hex");
   return digest.slice(0, 32);
+}
+
+/**
+ * Best-effort in-memory rate limit per server instance. Serverless instances do not share
+ * memory, so this caps abuse per instance rather than globally; pair it with provider
+ * budget alerts / quota caps for a hard ceiling.
+ */
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function checkRateLimit(
+  req: NextRequest,
+  scope: string,
+  limit: number,
+  windowMs: number
+): NextResponse | null {
+  const ip = getClientIp(req);
+  if (!ip) return null; // cannot identify client (local dev); do not block
+  const key = `${scope}:${hashIdentifier(ipBucket(ip))}`;
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    if (rateBuckets.size > 10000) {
+      for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
+    }
+    return null;
+  }
+  bucket.count += 1;
+  if (bucket.count > limit) {
+    const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    return errorResponse(429, "RATE_LIMITED", { "Retry-After": String(retryAfter) });
+  }
+  return null;
 }

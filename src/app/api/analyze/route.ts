@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { GeminiNotConfiguredError, generateJson, type GeminiPart } from "../_lib/gemini";
-import { errorResponse, readJsonBody, requestMeta } from "../_lib/http";
+import {errorResponse, readJsonBody, requestMeta, checkRateLimit } from "../_lib/http";
 import { AnalyzeRequestSchema, isOversizedImage, issuePaths, MAX_JSON_BODY_BYTES } from "../_lib/validation";
 
 export const runtime = "nodejs";
@@ -92,6 +92,8 @@ function verdictForScore(score: number): (typeof VERDICTS)[number] {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = checkRateLimit(req, "analyze", 10, 60 * 60 * 1000);
+  if (limited) return limited;
   const meta = requestMeta(req);
   const headers = { "X-Request-Id": meta.requestId };
 

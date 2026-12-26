@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readJsonBody } from "../_lib/http";
+import {readJsonBody, checkRateLimit } from "../_lib/http";
 import { MARKETS } from "../_lib/validation";
 
 export const runtime = "nodejs";
@@ -20,6 +20,8 @@ function normalizeCountry(value: unknown): string {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = checkRateLimit(req, "track", 120, 60 * 60 * 1000);
+  if (limited) return limited;
   try {
     const body = await readJsonBody(req, MAX_BODY_BYTES);
     if ("failure" in body) return NextResponse.json({ success: false }, { status: body.failure });

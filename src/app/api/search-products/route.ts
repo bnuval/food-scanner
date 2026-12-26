@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { GeminiNotConfiguredError, GeminiQuotaExceededError, generateJson } from "../_lib/gemini";
-import { errorResponse, readJsonBody, requestMeta } from "../_lib/http";
+import { checkRateLimit, errorResponse, readJsonBody, requestMeta } from "../_lib/http";
 import { SearchRequestSchema, issuePaths } from "../_lib/validation";
 
 export const runtime = "nodejs";
@@ -216,6 +216,9 @@ const RESPONSE_SCHEMA = {
 export async function POST(req: NextRequest) {
   const meta = requestMeta(req);
   const headers = { "X-Request-Id": meta.requestId };
+
+  const limited = checkRateLimit(req, "search", 20, 60 * 60 * 1000);
+  if (limited) return limited;
 
   try {
     const body = await readJsonBody(req, MAX_BODY_BYTES);

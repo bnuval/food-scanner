@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
-import { getClientIp, ipBucket, readJsonBody } from "../../_lib/http";
+import {getClientIp, ipBucket, readJsonBody, checkRateLimit } from "../../_lib/http";
 import { MARKETS } from "../../_lib/validation";
 
 export const runtime = "nodejs";
@@ -33,6 +33,8 @@ function normalizeText(value: unknown, maxLength: number): string {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = checkRateLimit(req, "track-action", 120, 60 * 60 * 1000);
+  if (limited) return limited;
   try {
     const body = await readJsonBody(req, MAX_BODY_BYTES);
     if ("failure" in body || !body.data || typeof body.data !== "object") {
